@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bayesian calibration summary</title>
+<style>
+ :root {
+   color-scheme: light;
+   --surface: #fcfcfb; --plane: #f9f9f7;
+   --ink: #0b0b0b; --secondary: #52514e; --muted: #898781;
+   --rule: #e1e0d9; --accent: #2a78d6;
+ }
+ @media (prefers-color-scheme: dark) {
+   :root:not([data-theme="light"]) {
+     color-scheme: dark;
+     --surface: #1a1a19; --plane: #0d0d0d;
+     --ink: #ffffff; --secondary: #c3c2b7; --muted: #898781;
+     --rule: #2c2c2a; --accent: #3987e5;
+   }
+ }
+ :root[data-theme="dark"] {
+   color-scheme: dark;
+   --surface: #1a1a19; --plane: #0d0d0d;
+   --ink: #ffffff; --secondary: #c3c2b7; --muted: #898781;
+   --rule: #2c2c2a; --accent: #3987e5;
+ }
+ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        margin: 0; padding: 2.5rem 1.25rem 4rem; background: var(--plane);
+        color: var(--ink); line-height: 1.55; }
+ main { max-width: 1080px; margin: 0 auto; }
+ h1 { font-size: 1.45rem; margin: 0 0 0.3rem; letter-spacing: -0.01em; }
+ h2 { font-size: 1.05rem; margin: 2.5rem 0 0.75rem; color: var(--ink); }
+ .sub { color: var(--secondary); margin: 0 0 1.75rem; max-width: 62ch; }
+ table { border-collapse: collapse; width: 100%; margin: 0 0 1rem;
+         background: var(--surface); }
+ th { font-size: 0.78rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--muted); }
+ td, th { border-bottom: 1px solid var(--rule); padding: 0.6rem 0.75rem;
+          text-align: left; vertical-align: top; }
+ td b { font-weight: 600; font-variant-numeric: tabular-nums; }
+ .src { color: var(--muted); font-family: ui-monospace, monospace;
+        font-size: 0.8em; }
+ .note { color: var(--secondary); font-size: 0.9rem;
+         border-left: 2px solid var(--accent); padding: 0.1rem 0 0.1rem 0.8rem;
+         margin: 0 0 1.5rem; }
+ figure { margin: 0 0 2.25rem; background: var(--surface);
+          border-radius: 8px; padding: 0.75rem; }
+ img { max-width: 100%; display: block; border-radius: 4px; }
+ figcaption { color: var(--ink); font-size: 0.9rem; margin-top: 0.6rem; }
+ .file { display: block; color: var(--muted); font-size: 0.78rem;
+         font-family: ui-monospace, monospace; margin-top: 0.15rem; }
+</style></head><body><main>
+<h1>Bayesian calibration for RANS turbulence models</h1>
+<p class="sub">Headline metrics and figures from the calibration pipeline,
+every one of them read back from a stored run rather than written in by
+hand.</p>
+<p class="note">Each value comes from an artifact under
+<code>viz/artifacts/</code>. The producing file or command is in the right
+column, so any row can be traced back to the run that made it.</p>
+<h2>Verified metrics</h2>
+<table>
+<tr><th>Quantity</th><th>Value</th><th>Source</th></tr>
+<tr><td>Solver validation, channel</td><td><b>18.7% vs Dean 1978</b></td><td class='src'>build/rans_sst --validate-channel</td></tr>
+<tr><td>Solver validation, flat plate</td><td><b>3.6% vs Schoenherr</b></td><td class='src'>build/rans_sst --validate-plate</td></tr>
+<tr><td>Surrogate speedup</td><td><b>175,853x per evaluation (9,577 eval/s vs 18.4 s/solve)</b></td><td class='src'>surrogate_benchmark.json</td></tr>
+<tr><td>Posterior (a1, beta*)</td><td><b>a1 = 0.319 +/- 0.043, beta* = 0.090 +/- 0.014</b></td><td class='src'>a1_betaStar/summary.json</td></tr>
+<tr><td>MCMC convergence</td><td><b>split-R-hat max 1.017, acceptance 0.72, 48,000 samples</b></td><td class='src'>a1_betaStar/summary.json</td></tr>
+<tr><td>Surrogate fidelity (sampling region)</td><td><b>holdout RMSE 5.1 log-lik units (n=14)</b></td><td class='src'>near_wall4/summary.json</td></tr>
+<tr><td>Identifiability</td><td><b>a1-beta* posterior correlation 0.82 (ridge)</b></td><td class='src'>near_wall4/summary.json</td></tr>
+<tr><td>Sensitivity</td><td><b>sigma_k1 inert (ARD lengthscale 4,163)</b></td><td class='src'>near_wall4/summary.json</td></tr>
+</table>
+<h2>Figures</h2>
+<figure><img src='figures/convergence_a1_betaStar.png' alt='Sampler convergence: walker traces and autocorrelation (a1_betaStar)' loading='lazy'><figcaption>Sampler convergence: walker traces and autocorrelation (a1_betaStar)<span class='file'>convergence_a1_betaStar.png</span></figcaption></figure>
+<figure><img src='figures/convergence_near_wall4.png' alt='Sampler convergence: walker traces and autocorrelation (near_wall4)' loading='lazy'><figcaption>Sampler convergence: walker traces and autocorrelation (near_wall4)<span class='file'>convergence_near_wall4.png</span></figcaption></figure>
+<figure><img src='figures/identifiability_a1_betaStar.png' alt='Posterior correlation, so non-identifiable directions are visible (a1_betaStar)' loading='lazy'><figcaption>Posterior correlation, so non-identifiable directions are visible (a1_betaStar)<span class='file'>identifiability_a1_betaStar.png</span></figcaption></figure>
+<figure><img src='figures/identifiability_near_wall4.png' alt='Posterior correlation, so non-identifiable directions are visible (near_wall4)' loading='lazy'><figcaption>Posterior correlation, so non-identifiable directions are visible (near_wall4)<span class='file'>identifiability_near_wall4.png</span></figcaption></figure>
+<figure><img src='figures/posterior_corner_a1_betaStar.png' alt='Joint posterior over the calibrated coefficients (a1_betaStar)' loading='lazy'><figcaption>Joint posterior over the calibrated coefficients (a1_betaStar)<span class='file'>posterior_corner_a1_betaStar.png</span></figcaption></figure>
+<figure><img src='figures/posterior_corner_near_wall4.png' alt='Joint posterior over the calibrated coefficients (near_wall4)' loading='lazy'><figcaption>Joint posterior over the calibrated coefficients (near_wall4)<span class='file'>posterior_corner_near_wall4.png</span></figcaption></figure>
+<figure><img src='figures/posterior_predictive_a1_betaStar.png' alt='Posterior predictive check: full solves at posterior samples against the observation (a1_betaStar)' loading='lazy'><figcaption>Posterior predictive check: full solves at posterior samples against the observation (a1_betaStar)<span class='file'>posterior_predictive_a1_betaStar.png</span></figcaption></figure>
+<figure><img src='figures/prior_posterior_a1_betaStar.png' alt='What the data moved: prior against posterior marginal (a1_betaStar)' loading='lazy'><figcaption>What the data moved: prior against posterior marginal (a1_betaStar)<span class='file'>prior_posterior_a1_betaStar.png</span></figcaption></figure>
+<figure><img src='figures/prior_posterior_near_wall4.png' alt='What the data moved: prior against posterior marginal (near_wall4)' loading='lazy'><figcaption>What the data moved: prior against posterior marginal (near_wall4)<span class='file'>prior_posterior_near_wall4.png</span></figcaption></figure>
+<figure><img src='figures/sensitivity_a1_betaStar.png' alt='Which coefficients the data constrains, from the ARD lengthscales (a1_betaStar)' loading='lazy'><figcaption>Which coefficients the data constrains, from the ARD lengthscales (a1_betaStar)<span class='file'>sensitivity_a1_betaStar.png</span></figcaption></figure>
+<figure><img src='figures/sensitivity_near_wall4.png' alt='Which coefficients the data constrains, from the ARD lengthscales (near_wall4)' loading='lazy'><figcaption>Which coefficients the data constrains, from the ARD lengthscales (near_wall4)<span class='file'>sensitivity_near_wall4.png</span></figcaption></figure>
+<figure><img src='figures/surrogate_a1_betaStar.png' alt='Surrogate accuracy and residuals on held-out points (a1_betaStar)' loading='lazy'><figcaption>Surrogate accuracy and residuals on held-out points (a1_betaStar)<span class='file'>surrogate_a1_betaStar.png</span></figcaption></figure>
+<figure><img src='figures/surrogate_near_wall4.png' alt='Surrogate accuracy and residuals on held-out points (near_wall4)' loading='lazy'><figcaption>Surrogate accuracy and residuals on held-out points (near_wall4)<span class='file'>surrogate_near_wall4.png</span></figcaption></figure>
+<figure><img src='figures/validation_cf.png' alt='Solver skin friction against the Dean and Schoenherr correlations' loading='lazy'><figcaption>Solver skin friction against the Dean and Schoenherr correlations<span class='file'>validation_cf.png</span></figcaption></figure>
+</main></body></html>

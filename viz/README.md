@@ -46,3 +46,18 @@ repeating the expensive CFD ensemble.
 | `prior_posterior_<set>.png` | `plot_prior_posterior.py` | `<set>/chain.npz` + `summary.json` |
 | `sensitivity_<set>.png` | `plot_sensitivity.py` | `<set>/summary.json` (ARD lengthscales) |
 | `identifiability_<set>.png` | `plot_identifiability.py` | `<set>/summary.json` (posterior correlation) |
+| `posterior_predictive_a1_betaStar.png` | `run_posterior_predictive.py` | `a1_betaStar/posterior_predictive.npz` |
+
+`run_posterior_predictive.py` is the one figure that needs fresh solves. Pass
+`--replot` to redraw it from the saved predictions instead, which needs neither
+the solver binding nor a build.
+
+## Style
+
+Colours, chrome and mark specifications come from `python/UQ/figstyle.py`, the
+house style shared with the evidence-package figures under
+`UQ-RANS_research/`. A figure script names an entity and gets its colour and
+marker; it does not pick a hex. The slots are the validated colourblind-safe
+ordering, reference lines and acceptance bands are deliberately outside the
+series palette, and `tests/python/test_figstyle.py` pins the mapping so a
+recolour has to be deliberate.

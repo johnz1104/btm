@@ -1,20 +1,22 @@
 """
-Shared helpers for the QBTM figure scripts: artifact paths, loaders, and a
-consistent matplotlib style.  Every figure script reads from ``viz/artifacts/``
+Shared helpers for the presentation figure scripts: artifact paths, loaders,
+and the repository's house matplotlib style.  Every figure script reads from ``viz/artifacts/``
 (produced by ``run_calibration.py`` / ``run_cpp_validation.py``) and writes to
 ``viz/figures/``.  Nothing here generates data; it only loads and styles.
 """
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR.parent / "python"))
+
+from UQ.figstyle import FigureStyle as FS
+import matplotlib.pyplot as plt
+
 ARTIFACTS = SCRIPT_DIR / "artifacts"
 FIGURES = SCRIPT_DIR / "figures"
 
@@ -24,17 +26,8 @@ PRIOR_REL_STD = 0.15
 
 
 def set_style():
-    plt.rcParams.update({
-        "figure.dpi": 120,
-        "savefig.dpi": 150,
-        "font.size": 10,
-        "axes.grid": True,
-        "grid.alpha": 0.25,
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-        "axes.titlesize": 11,
-        "figure.facecolor": "white",
-    })
+    """Install the shared house style used by every figure in the repository."""
+    FS.apply()
 
 
 def load_json(path):
@@ -61,6 +54,6 @@ def have(param_set):
 def save(fig, name):
     FIGURES.mkdir(parents=True, exist_ok=True)
     out = FIGURES / name
-    fig.savefig(out, bbox_inches="tight")
+    FS.save(fig, out)
     print(f"  wrote {out}")
     return out

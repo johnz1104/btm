@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
-from _common import load_summary, have, set_style, save, plt
+from _common import load_summary, have, set_style, save, plt, FS
 
 
 def pick_default():
@@ -42,16 +42,30 @@ def main():
     relevance = relevance / relevance.max()         # normalise to the top driver
 
     order = np.argsort(relevance)
-    fig, ax = plt.subplots(figsize=(6.6, 0.7 * len(names) + 2.2))
-    ax.barh(np.array(names)[order], relevance[order], color="#3b6ea5")
-    for y, (n, r, l) in enumerate(zip(np.array(names)[order],
-                                      relevance[order], ls[order])):
-        ax.text(r + 0.01, y, f"  1/ℓ rel={r:.2f}  (ℓ={l:.2f})",
-                va="center", fontsize=8)
-    ax.set_xlabel("normalised relevance  (1 / ARD lengthscale)")
-    ax.set_xlim(0, 1.25)
-    ax.set_title(f"SST coefficient influence on channel $C_f$ - {param_set}\n"
-                 "(longer bar = data constrains it more)")
+    fig, ax = plt.subplots(figsize=(7.0, 0.62 * len(names) + 2.2))
+    y = np.arange(len(names))
+    FS.barh(ax, y, relevance[order], 0.42, color=FS.SLOT_BLUE)
+    # An inert coefficient has relevance zero and so draws no bar at all.
+    # Stub it on the axis, or "the data never sees it" is indistinguishable
+    # from "this row is missing", and inertness is the finding here.
+    for yi, r in zip(y, relevance[order]):
+        if r <= 1e-6:
+            ax.barh([yi], [0.016], 0.42, color=FS.SLOT_BLUE, alpha=0.6,
+                    edgecolor=FS.SURFACE, linewidth=1.0, zorder=2)
+    for yi, r, l in zip(y, relevance[order], ls[order]):
+        ax.text(max(r, 0.016) + 0.018, yi,
+                f"{r:.2f}   lengthscale {l:,.2f}",
+                va="center", fontsize=8, color=FS.SECONDARY)
+    ax.set_yticks(y)
+    ax.set_yticklabels(np.array(names)[order])
+    ax.set_xlabel("normalised relevance,  1 / ARD lengthscale")
+    ax.set_xlim(0, 1.34)
+    ax.yaxis.grid(False)
+    ax.set_title(f"Which coefficients the channel $C_f$ data constrains "
+                 f"({param_set})\n"
+                 "a longer bar means the likelihood moves faster with that "
+                 "coefficient",
+                 color=FS.INK, loc="left", pad=10)
     save(fig, f"sensitivity_{param_set}.png")
 
 

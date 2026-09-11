@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 from _common import (load_chain, load_summary, have, set_style, save, plt,
-                     PRIOR_REL_STD)
+                     PRIOR_REL_STD, FS)
 
 
 def main():
@@ -39,26 +39,38 @@ def main():
         mu0 = post["prior_mean"]
         sd0 = PRIOR_REL_STD * abs(mu0)
 
-        ax.hist(s, bins=45, density=True, color="#3b6ea5", alpha=0.55,
-                label="posterior")
+        # The posterior is the result, so it takes the slot colour; the
+        # prior is context and takes muted ink. Red is reserved for status.
+        ax.hist(s, bins=45, density=True, color=FS.SLOT_BLUE, alpha=0.6,
+                label="posterior", zorder=2)
         grid = np.linspace(min(s.min(), mu0 - 3 * sd0),
                            max(s.max(), mu0 + 3 * sd0), 400)
         prior_pdf = np.exp(-0.5 * ((grid - mu0) / sd0) ** 2) / (sd0 * np.sqrt(2 * np.pi))
-        ax.plot(grid, prior_pdf, color="#c44", lw=1.8, label="prior")
-        ax.axvline(mu0, color="#c44", ls=":", lw=1)
-        ax.axvline(post["mean"], color="#1b3a5b", ls="--", lw=1.2)
+        ax.plot(grid, prior_pdf, color=FS.MUTED, lw=1.8, label="prior",
+                zorder=3)
+        ax.axvline(mu0, color=FS.MUTED, ls=":", lw=1.0, zorder=1.5,
+                   label="prior mean")
+        ax.axvline(post["mean"], color=FS.SLOT_BLUE, ls="--", lw=1.2,
+                   zorder=1.5, label="posterior mean")
 
         tighten = 100.0 * (1.0 - post["std"] / sd0)
-        ax.set_title(f"{name}\nposterior {post['mean']:.4f} ± {post['std']:.4f}\n"
-                     f"shift {post['shift']:+.2f}σ, width {tighten:+.0f}% vs prior",
-                     fontsize=9)
+        ax.set_title(name, color=FS.INK, loc="left", pad=20)
+        # The summary sits above the axes, not inside them: in the panel it
+        # crossed the posterior-mean rule wherever the mean ran high.
+        ax.text(0.0, 1.02,
+                f"{post['mean']:.4f} +/- {post['std']:.4f},  "
+                f"shift {post['shift']:+.2f} sigma,  "
+                f"width {tighten:+.0f} percent vs prior",
+                transform=ax.transAxes, va="bottom", ha="left",
+                fontsize=7.5, color=FS.SECONDARY)
         ax.set_xlabel(name)
         if i == 0:
             ax.set_ylabel("density")
-        ax.legend(frameon=False, fontsize=8)
+            FS.legend(ax, loc="upper left")
 
-    fig.suptitle(f"Prior vs posterior - {args.param_set} (channel $C_f$, Dean 1978)",
-                 fontsize=11)
+    fig.suptitle(f"What the channel $C_f$ data moved: prior against "
+                 f"posterior ({args.param_set})",
+                 fontsize=11, color=FS.INK, x=0.02, ha="left")
     fig.tight_layout(rect=[0, 0, 1, 0.93])
     save(fig, f"prior_posterior_{args.param_set}.png")
 

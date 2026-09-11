@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
-from _common import load_chain, load_summary, have, set_style, save, plt
+from _common import load_chain, load_summary, have, set_style, save, plt, FS
 
 
 def autocorr(x, max_lag):
@@ -47,12 +47,21 @@ def main():
         # traces (subsample walkers for legibility)
         ax = axes[i][0]
         nw = chain.shape[1]
+        # Every walker is the same entity, so they share one muted colour:
+        # the default cycle gave each a hue it did not earn and made twelve
+        # interchangeable traces look like twelve series.
         for w in range(0, nw, max(1, nw // 12)):
-            ax.plot(chain[:, w, i], lw=0.6, alpha=0.5)
-        ax.axhline(meta["posterior"][name]["mean"], color="k", lw=1.2, ls="--")
+            ax.plot(chain[:, w, i], lw=0.6, alpha=0.45, color=FS.MUTED,
+                    zorder=2)
+        ax.plot(chain[:, :, i].mean(axis=1), lw=1.4, color=FS.SLOT_BLUE,
+                zorder=3, label="walker mean")
+        FS.reference(ax, meta["posterior"][name]["mean"],
+                     label="posterior mean")
         ax.set_ylabel(name)
-        ax.set_title(f"{name} trace   (split-$\\hat{{R}}$ = {rhat[i]:.3f})",
-                     fontsize=10)
+        ax.set_title(f"{name} trace, split-$\\hat{{R}}$ = {rhat[i]:.3f}",
+                     color=FS.INK, loc="left", pad=8)
+        if i == 0:
+            FS.legend(ax, loc="upper right", ncol=2)
         if i == ndim - 1:
             ax.set_xlabel("step")
 
@@ -61,17 +70,18 @@ def main():
         series = chain[:, :, i].mean(axis=1)
         max_lag = min(150, len(series) // 2)
         lags, ac = autocorr(series, max_lag)
-        ax2.plot(lags, ac, color="#3b6ea5")
-        ax2.axhline(0, color="k", lw=0.8)
-        ax2.set_ylabel("autocorr")
-        ax2.set_title(f"{name} autocorrelation", fontsize=10)
+        ax2.plot(lags, ac, color=FS.SLOT_BLUE, lw=2.0)
+        FS.reference(ax2, 0.0)
+        ax2.set_ylabel("autocorrelation")
+        ax2.set_title(f"{name} autocorrelation", color=FS.INK, loc="left",
+                      pad=8)
         if i == ndim - 1:
             ax2.set_xlabel("lag")
 
     af = float(npz["acceptance"].mean())
-    fig.suptitle(f"MCMC convergence - {args.param_set}   "
-                 f"(mean acceptance {af:.2f}, all $\\hat{{R}}$ < 1.05 = converged)",
-                 fontsize=11)
+    fig.suptitle(f"MCMC convergence ({args.param_set}): mean acceptance "
+                 f"{af:.2f}, every $\\hat{{R}}$ below the 1.05 threshold",
+                 fontsize=11, color=FS.INK, x=0.02, ha="left")
     fig.tight_layout(rect=[0, 0, 1, 0.97])
     save(fig, f"convergence_{args.param_set}.png")
 
