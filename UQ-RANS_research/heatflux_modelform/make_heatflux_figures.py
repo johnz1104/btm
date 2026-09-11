@@ -2,17 +2,27 @@
 
 Consumes the production outputs of python/UQ/reproduce_heatflux_modelform.py
 (results/heatflux/finding_numbers.json and figure_arrays.npz, fixed seeds) and
-writes the committed figures next to this script. Run from the repo root:
+writes the committed figures next to this script. Colors, chrome and mark
+specifications come from the shared house style. Run from the repo root:
 
     python3 UQ-RANS_research/heatflux_modelform/make_heatflux_figures.py
+
+Pass --numbers to redraw the three JSON-only figures from the curated copy
+committed beside this script. The PIT panel needs the per-station arrays,
+which are not part of the curated file, so it is skipped when they are absent.
 """
+import argparse
 import json
 import os
+import sys
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "..", "..", "python"))
+
+from UQ.figstyle import FigureStyle as FS
+import matplotlib.pyplot as plt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIGS = os.path.join(HERE, "figures")
@@ -23,13 +33,20 @@ FIGS = os.path.join(HERE, "figures")
 REPO = os.path.dirname(os.path.dirname(HERE))
 RESULTS = os.path.join(REPO, "results", "heatflux")
 
+# Canonical slots, so "flow" and "Gaussian" wear the same colours here as in
+# the separated and shock-interaction packages.
 KIND_STYLE = {
-    "flow": dict(color="tab:blue", marker="o", label="conditional flow"),
-    "gauss": dict(color="tab:orange", marker="s",
+    "flow": dict(color=FS.color("flow"), marker=FS.marker("flow"),
+                 label="conditional flow"),
+    "gauss": dict(color=FS.color("gauss"), marker=FS.marker("gauss"),
                   label="conditional Gaussian"),
-    "pooled": dict(color="tab:gray", marker="^",
+    "pooled": dict(color=FS.color("pooled"), marker=FS.marker("pooled"),
                    label="pooled unconditional (diagnostic)"),
 }
+
+# Two levels of one quantity, so an ordinal ramp of the sequential hue rather
+# than two categorical slots: light to dark, single hue, validated --ordinal.
+SIGMA_RAMP = ("#86b6ef", "#1c5cab")
 
 
 def mean(rec, key):
@@ -42,9 +59,8 @@ def fig_crossmach_coverage(d):
     gv16 = d["config"]["high_mach"]
     cm = d["cross_mach"]["wall_normal"]
     fig, ax = plt.subplots(figsize=(7.0, 4.2))
-    ax.axhline(0.9, color="k", lw=0.8, ls="--", label="nominal 0.90")
-    ax.axhspan(0.80, 0.98, color="green", alpha=0.08,
-               label="pre-registered band")
+    FS.reference(ax, 0.9, label="nominal 0.90")
+    FS.band(ax, 0.80, 0.98, label="pre-registered band")
     for kind, st in KIND_STYLE.items():
         x = [asm[t]["m_nom"] for t in gv16]
         y = [mean(cm[kind][t], "coverage_y_0.9") for t in gv16]
@@ -54,14 +70,18 @@ def fig_crossmach_coverage(d):
                         for v in d["loco"][kind].values()])
         ax.plot([0.55], [loco], marker=st["marker"], color=st["color"],
                 ms=9, mfc="none", mew=2)
-    ax.annotate("open: LOCO control\n(low-Mach, in distribution)",
-                xy=(0.57, 0.95), fontsize=8, color="0.3")
-    ax.set_xlabel("case centreline Mach number M_CLx")
-    ax.set_ylabel("per-case coverage of dq_y at nominal 0.90")
+    ax.annotate("open marker: leave-one-case-out control\n"
+                "(low Mach, in distribution)",
+                xy=(0.6, 0.60), fontsize=8, color=FS.SECONDARY, va="top")
+    ax.set_xlabel(r"case centreline Mach number  $M_{CLx}$")
+    ax.set_ylabel(r"per-case coverage of $\delta q_y$ at nominal 0.90")
     ax.set_ylim(-0.03, 1.03)
-    ax.legend(fontsize=8, loc="center right")
+    # Below the axis: at centre right the legend sat on top of the grey
+    # diagnostic markers it was naming.
+    FS.legend(ax, loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=3)
     ax.set_title("Cross-Mach transfer of the conditional heat-flux models\n"
-                 "(train M_CLx < 1.0, seed means)", fontsize=10)
+                 r"train $M_{CLx} < 1.0$, seed means",
+                 color=FS.INK, loc="left", pad=10)
     fig.tight_layout()
     fig.savefig(os.path.join(FIGS, "heatflux_crossmach_coverage.png"),
                 dpi=160)
@@ -78,37 +98,43 @@ def fig_conformal_scores(d):
     ax = axes[0]
     scores = ("absolute", "bq_base", "semilocal")
     width = 0.35
-    for i, rel in enumerate(("rel0.005", "rel0.01")):
+    for i, (rel, shade) in enumerate(zip(("rel0.005", "rel0.01"), SIGMA_RAMP)):
         vals = [d["conformal"][rel][s]["level0.9"]["mean_coverage"]
                 for s in scores]
-        ax.bar(np.arange(3) + (i - 0.5) * width, vals, width,
-               label=f"sigma level {rel[3:]}", alpha=0.85)
-    ax.axhline(0.9, color="k", lw=0.8, ls="--")
-    ax.axhspan(0.80, 0.98, color="green", alpha=0.08)
+        FS.bars(ax, np.arange(3) + (i - 0.5) * width, vals, width * 0.94,
+                color=shade, label=f"observation sigma {rel[3:]}")
+        for xi, v in zip(np.arange(3) + (i - 0.5) * width, vals):
+            FS.annotate(ax, f"{v:.2f}", (xi, v), offset=(0, 4), fontsize=7.5)
+    FS.reference(ax, 0.9)
+    FS.band(ax, 0.80, 0.98)
     ax.set_xticks(range(3))
-    ax.set_xticklabels(["absolute\n(control)", "B_q-normalized\n(primary)",
+    ax.set_xticklabels(["absolute\n(control)", "$B_q$-normalized\n(primary)",
                         "semi-local\n(sensitivity)"], fontsize=8)
     ax.set_ylabel("held-out thermal conformal coverage at 0.90")
-    ax.set_ylim(0, 1.03)
-    ax.legend(fontsize=8)
-    ax.set_title("Score normalization alone: mean over the\n16 held-out"
-                 " cases (global-correction residuals)", fontsize=9)
+    ax.set_ylim(0, 1.08)
+    ax.xaxis.grid(False)
+    FS.legend(ax, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2)
+    ax.set_title("Score normalization alone, mean over the\n16 held-out"
+                 " cases (global-correction residuals)",
+                 color=FS.INK, loc="left", pad=8)
 
     ax = axes[1]
-    for rel, c, mk in (("rel0.005", "tab:green", "o"),
-                       ("rel0.01", "tab:olive", "s")):
+    for (rel, shade), mk in zip(zip(("rel0.005", "rel0.01"), SIGMA_RAMP),
+                                ("o", "s")):
         per = d["conformal"][rel]["bq_base"]["level0.9"]["per_case"]
         x = [asm[t]["m_nom"] for t in gv16]
         y = [per[t]["coverage"] for t in gv16]
-        ax.plot(x, y, marker=mk, ls="none", color=c, ms=6, alpha=0.85,
-                label=f"B_q-normalized, {rel[3:]}")
-    ax.axhline(0.9, color="k", lw=0.8, ls="--")
-    ax.set_xlabel("case centreline Mach number M_CLx")
+        pts = ax.scatter(x, y, marker=mk, s=44, color=shade, zorder=3,
+                         label=f"$B_q$-normalized, sigma {rel[3:]}")
+        FS.ring(pts)
+    FS.reference(ax, 0.9)
+    ax.set_xlabel(r"case centreline Mach number  $M_{CLx}$")
     ax.set_ylabel("per-case thermal coverage at 0.90")
-    ax.set_ylim(0, 1.03)
-    ax.legend(fontsize=8)
+    ax.set_ylim(0, 1.08)
+    FS.legend(ax, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2)
     ax.set_title("The residual failure after scale normalization\n"
-                 "grows with Mach (shape, not scale)", fontsize=9)
+                 "grows with Mach (shape, not scale)",
+                 color=FS.INK, loc="left", pad=8)
     fig.tight_layout()
     fig.savefig(os.path.join(FIGS, "heatflux_conformal_scores.png"), dpi=160)
     plt.close(fig)
@@ -124,15 +150,26 @@ def fig_family_scores(d):
         f = np.array([mean(j["flow"][t], metric) for t in gv16])
         g = np.array([mean(j["gauss"][t], metric) for t in gv16])
         lim = (0, 1.1 * max(f.max(), g.max()))
-        ax.plot(lim, lim, color="k", lw=0.8, ls="--")
-        ax.plot(g, f, "o", color="tab:blue", ms=6, alpha=0.85)
+        ax.plot(lim, lim, color=FS.INK, lw=1.0, ls="--", zorder=1.5,
+                label="parity")
+        pts = ax.scatter(g, f, marker="o", s=44, color=FS.color("flow"),
+                         alpha=0.85, zorder=3)
+        # Cases pile up near the origin; a surface ring keeps a stack legible.
+        FS.ring(pts)
         ax.set_xlabel(f"Gaussian {label}")
         ax.set_ylabel(f"flow {label}")
         ax.set_xlim(lim)
         ax.set_ylim(lim)
+        ax.set_aspect("equal")
         wins = int(np.sum(f < g))
-        ax.set_title(f"{label}: flow better on {wins}/16 held-out cases"
-                     " (below the diagonal)", fontsize=9)
+        # The count used to live in the panel title, where the two titles
+        # overlapped and the right one was clipped mid-word.
+        ax.set_title(label, color=FS.INK, loc="left", pad=8)
+        ax.annotate(f"flow better on {wins} of {len(gv16)} cases\n"
+                    "(below the parity line)",
+                    xy=(0.04, 0.96), xycoords="axes fraction",
+                    va="top", ha="left", fontsize=8.5,
+                    color=FS.SECONDARY)
     fig.tight_layout()
     fig.savefig(os.path.join(FIGS, "heatflux_family_scores.png"), dpi=160)
     plt.close(fig)
@@ -157,27 +194,51 @@ def fig_pit(d, arrays):
             ax.hist(pit, bins=10, range=(0, 1), density=True,
                     histtype="step", lw=1.8, color=st["color"],
                     label=st["label"])
-        ax.axhline(1.0, color="k", lw=0.8, ls="--")
-        ax.set_title(title, fontsize=9)
-        ax.set_xlabel("PIT of dq_y")
+        FS.reference(ax, 1.0)
+        ax.set_title(title, color=FS.INK, loc="left", pad=8)
+        ax.set_xlabel(r"PIT of $\delta q_y$")
     axes[0].set_ylabel("density (flat = calibrated)")
-    axes[0].legend(fontsize=8)
+    FS.legend(axes[0])
     fig.tight_layout()
     fig.savefig(os.path.join(FIGS, "heatflux_pit.png"), dpi=160)
     plt.close(fig)
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--numbers",
+                        default=os.path.join(RESULTS, "finding_numbers.json"),
+                        help="numbers file to render; defaults to the "
+                             "production output. Point it at the curated "
+                             "copy committed beside this script to redraw "
+                             "from the file every quoted value traces to.")
+    parser.add_argument("--arrays",
+                        default=os.path.join(RESULTS, "figure_arrays.npz"),
+                        help="per-station PIT arrays; the PIT panel is the "
+                             "only figure that needs them.")
+    args = parser.parse_args()
+
+    conflict = FS.conflicts(("flow", "gauss"))
+    if conflict:
+        print(f"  refusing to draw: excluded color pair {conflict}")
+        return 1
+    FS.apply()
     os.makedirs(FIGS, exist_ok=True)
-    with open(os.path.join(RESULTS, "finding_numbers.json")) as fh:
+    with open(args.numbers) as fh:
         d = json.load(fh)
-    arrays = dict(np.load(os.path.join(RESULTS, "figure_arrays.npz")))
     fig_crossmach_coverage(d)
     fig_conformal_scores(d)
     fig_family_scores(d)
-    fig_pit(d, arrays)
-    print(f"wrote 4 figures to {FIGS}")
+    if os.path.exists(args.arrays):
+        fig_pit(d, dict(np.load(args.arrays)))
+        print(f"wrote 4 figures to {FIGS}")
+        return 0
+    # The PIT values are not part of the curated numbers file, so this panel
+    # regenerates only from a production run.
+    print(f"wrote 3 figures to {FIGS}; PIT panel skipped, "
+          f"no {args.arrays}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
